@@ -1,0 +1,208 @@
+# Guest WiFi password rotation for The Cactus Cove.
+#
+# Home Assistant package: copy to /config/packages/guest_wifi.yaml and make sure
+# configuration.yaml loads packages:
+#
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# Needs /config/scripts/unifi_wifi_password.py and the unifi_* entries in
+# /config/secrets.yaml. See README.md next to this file.
+
+input_text:
+  # Last 4 digits of the current guest's phone number. The booking calendar
+  # sync will fill this later; the automation below seeds 5555 until then.
+  guest_phone_last4:
+    name: Guest phone last 4
+    icon: mdi:phone
+    min: 0
+    max: 4
+    pattern: "^[0-9]{4}$"
+
+  # The password that is live on the guest SSID right now. The guest portal
+  # and the e-ink display read this. Only the scripts below should write it.
+  guest_wifi_password:
+    name: Guest WiFi password
+    icon: mdi:wifi-lock
+    min: 0
+    max: 63
+
+shell_command:
+  # Runs without a shell; the template is rendered then split on spaces, so
+  # passwords must not contain spaces (ours never do).
+  unifi_set_guest_wifi_password: >-
+    python3 /config/scripts/unifi_wifi_password.py set "{{ passphrase }}"
+
+script:
+  # Low-level step: push a passphrase to UniFi, and only if that worked,
+  # store it in input_text.guest_wifi_password. Used by the two scripts below.
+  guest_wifi_set_password:
+    alias: Guest WiFi - set password
+    icon: mdi:wifi-cog
+    mode: queued
+    fields:
+      passphrase:
+        description: New WPA passphrase, 8-63 characters, no spaces
+        required: true
+        selector:
+          text:
+      reason:
+        description: Shown in the failure notification
+        selector:
+          text:
+    sequence:
+      - action: shell_command.unifi_set_guest_wifi_password
+        data:
+          passphrase: "{{ passphrase }}"
+        response_variable: result
+        continue_on_error: true
+      - if:
+          - condition: template
+            value_template: "{{ result is defined and result.returncode == 0 }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.guest_wifi_password
+            data:
+              value: "{{ passphrase }}"
+          - action: logbook.log
+            data:
+              name: Guest WiFi
+              message: "Password changed ({{ reason | default('manual') }})"
+              entity_id: input_text.guest_wifi_password
+        else:
+          - variables:
+              error: >-
+                {{ (result.stderr if result is defined else 'shell_command failed to run')
+                   | default('unknown error') | truncate(300) }}
+          - action: persistent_notification.create
+            data:
+              title: Guest WiFi password NOT changed
+              message: "{{ reason | default('manual') }}: {{ error }}"
+              notification_id: guest_wifi_password_error
+          # Telegram via Apprise. Rename if your notify action is called
+          # something else; continue_on_error keeps a wrong name from masking
+          # the real failure.
+          - action: notify.apprise
+            continue_on_error: true
+            data:
+              title: "Cactus Cove: guest WiFi password NOT changed"
+              message: "{{ reason | default('manual') }}: {{ error }}"
+          - stop: UniFi rejected the new guest WiFi password
+            error: true
+
+  # Check-in: two themed words + last 4 of the guest's phone, e.g.
+  # CactusGetaway5555. Falls back to 4 random digits if the helper is empty.
+  guest_wifi_new_booking_password:
+    alias: Guest WiFi - new booking password
+    icon: mdi:cactus
+    mode: queued
+    variables:
+      words:
+        - Adobe
+        - Agave
+        - Arroyo
+        - Bobcat
+        - Butte
+        - Cactus
+        - Canyon
+        - Cholla
+        - Cow
+        - Cowboy
+        - Coyote
+        - Creosote
+        - Desert
+        - Dune
+        - Enjoy
+        - Escape
+        - Fiesta
+        - Gecko
+        - Getaway
+        - Hacienda
+        - Hammock
+        - Hideaway
+        - Holiday
+        - Horizon
+        - Hummingbird
+        - Javelina
+        - Lasso
+        - Lemonade
+        - Lizard
+        - Mesa
+        - Mesquite
+        - Mirage
+        - Monsoon
+        - Moonrise
+        - Oasis
+        - Ocotillo
+        - Paloverde
+        - Paradise
+        - Poolside
+        - Pueblo
+        - Quail
+        - Ranch
+        - Relax
+        - Retreat
+        - Roadrunner
+        - Rodeo
+        - Sand
+        - Sagebrush
+        - Saguaro
+        - Siesta
+        - Sonoran
+        - Starlight
+        - Sundown
+        - Sunrise
+        - Sunset
+        - Sunshine
+        - Tumbleweed
+        - Turquoise
+        - Vacation
+        - Wanderer
+        - Yucca
+      last4: >-
+        {% set v = states('input_text.guest_phone_last4') %}
+        {{ v if v is match('^[0-9]{4}$') else '%04d' % range(10000) | random }}
+      first: "{{ words | random }}"
+      second: "{{ words | reject('eq', first) | list | random }}"
+    sequence:
+      - action: script.guest_wifi_set_password
+        data:
+          passphrase: "{{ first ~ second ~ last4 }}"
+          reason: New booking
+
+  # Checkout: a long random password nobody knows, so every guest device is
+  # dropped and can't reconnect. Changing the passphrase makes UniFi
+  # re-provision the SSID, which disconnects current clients.
+  guest_wifi_checkout_password:
+    alias: Guest WiFi - checkout lockout
+    icon: mdi:wifi-lock
+    mode: queued
+    variables:
+      chars: "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+      random_pass: >-
+        {%- for i in range(32) -%}{{ chars | random }}{%- endfor -%}
+    sequence:
+      - action: script.guest_wifi_set_password
+        data:
+          passphrase: "{{ random_pass }}"
+          reason: Checkout
+
+automation:
+  # Example data until the booking calendar sync exists. Only fills the helper
+  # when it's empty, so it never overwrites a real value.
+  - id: guest_wifi_seed_phone_last4
+    alias: Guest WiFi - seed example phone digits
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: "{{ states('input_text.guest_phone_last4') is not match('^[0-9]{4}$') }}"
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.guest_phone_last4
+        data:
+          value: "5555"
