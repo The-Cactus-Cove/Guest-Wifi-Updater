@@ -35,7 +35,7 @@ If UniFi refuses the change, the helper keeps the old password, and you get a Te
 
 ### 2. Add the settings to `secrets.yaml`
 
-In `<DOCKER_DIR>/homeassistant/config/secrets.yaml`:
+In `config/secrets.yaml`:
 
 ```yaml
 unifi_host: "192.168.1.1"

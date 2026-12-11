@@ -101,16 +101,17 @@ script:
       words:
         - Adobe
         - Agave
+        - Arizona
         - Arroyo
         - Bobcat
         - Butte
+        - Burrito
         - Cactus
         - Canyon
         - Cholla
         - Cow
         - Cowboy
         - Coyote
-        - Creosote
         - Desert
         - Dune
         - Enjoy
@@ -118,24 +119,21 @@ script:
         - Fiesta
         - Gecko
         - Getaway
-        - Hacienda
         - Hammock
         - Hideaway
         - Holiday
         - Horizon
         - Hummingbird
-        - Javelina
         - Lasso
         - Lemonade
         - Lizard
+        - Margarita
         - Mesa
         - Mesquite
         - Mirage
         - Monsoon
         - Moonrise
         - Oasis
-        - Ocotillo
-        - Paloverde
         - Paradise
         - Poolside
         - Pueblo
@@ -149,12 +147,15 @@ script:
         - Sagebrush
         - Saguaro
         - Siesta
-        - Sonoran
+        - Sombrero
         - Starlight
         - Sundown
         - Sunrise
         - Sunset
         - Sunshine
+        - Taco
+        - Tequila
+        - Tucson
         - Tumbleweed
         - Turquoise
         - Vacation
