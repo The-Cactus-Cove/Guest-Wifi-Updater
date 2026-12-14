@@ -12,9 +12,9 @@
 input_text:
   # Last 4 digits of the current guest's phone number. The booking calendar
   # sync will fill this later; the automation below seeds 5555 until then.
-  guest_phone_last4:
-    name: Guest phone last 4
-    icon: mdi:phone
+  guest_access_code:
+    name: Guest Access Code
+    icon: mdi:account-key-outline
     min: 0
     max: 4
     pattern: "^[0-9]{4}$"
@@ -91,7 +91,7 @@ script:
           - stop: UniFi rejected the new guest WiFi password
             error: true
 
-  # Check-in: two themed words + last 4 of the guest's phone, e.g.
+  # Check-in: two themed words + guest access code, e.g.
   # CactusGetaway5555. Falls back to 4 random digits if the helper is empty.
   guest_wifi_new_booking_password:
     alias: Guest WiFi - new booking password
@@ -139,6 +139,7 @@ script:
         - Pueblo
         - Quail
         - Ranch
+        - Ranger
         - Relax
         - Retreat
         - Roadrunner
@@ -146,6 +147,7 @@ script:
         - Sand
         - Sagebrush
         - Saguaro
+        - Sheriff
         - Siesta
         - Sombrero
         - Starlight
@@ -160,9 +162,10 @@ script:
         - Turquoise
         - Vacation
         - Wanderer
+        - Woody
         - Yucca
       last4: >-
-        {% set v = states('input_text.guest_phone_last4') %}
+        {% set v = states('input_text.guest_access_code') %}
         {{ v if v is match('^[0-9]{4}$') else '%04d' % range(10000) | random }}
       first: "{{ words | random }}"
       second: "{{ words | reject('eq', first) | list | random }}"
@@ -192,18 +195,18 @@ script:
 automation:
   # Example data until the booking calendar sync exists. Only fills the helper
   # when it's empty, so it never overwrites a real value.
-  - id: guest_wifi_seed_phone_last4
-    alias: Guest WiFi - seed example phone digits
+  - id: guest_wifi_seed_access_code
+    alias: Guest WiFi - seed example access code
     mode: single
     triggers:
       - trigger: homeassistant
         event: start
     conditions:
       - condition: template
-        value_template: "{{ states('input_text.guest_phone_last4') is not match('^[0-9]{4}$') }}"
+        value_template: "{{ states('input_text.guest_access_code') is not match('^[0-9]{4}$') }}"
     actions:
       - action: input_text.set_value
         target:
-          entity_id: input_text.guest_phone_last4
+          entity_id: input_text.guest_access_code
         data:
           value: "5555"

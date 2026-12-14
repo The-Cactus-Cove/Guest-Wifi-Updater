@@ -17,7 +17,7 @@ Home Assistant changes the password of the **Cactus Cove** guest SSID for each b
 
 | Entity | Purpose |
 | --- | --- |
-| `input_text.guest_phone_last4` | Guest's phone, last 4 digits. Seeded with `5555` at startup while empty. The booking calendar sync will write it later. |
+| `input_text.guest_access_code` | Guest access code, typically the last 4 digits of their phone number. Seeded with `5555` at startup while empty. The booking calendar sync will write it later. |
 | `input_text.guest_wifi_password` | Current guest WiFi password. Only updated after UniFi confirms the change. |
 | `script.guest_wifi_new_booking_password` | Makes a `Word1Word2####` password and applies it. |
 | `script.guest_wifi_checkout_password` | Applies a random password (checkout lockout). |
@@ -73,7 +73,7 @@ docker exec -it home-assistant python3 /config/scripts/unifi_wifi_password.py sh
 ### 5. Restart Home Assistant and try it
 
 1. **Developer tools > YAML > Check configuration**, then restart.
-2. Check that `input_text.guest_phone_last4` shows `5555`.
+2. Check that `input_text.guest_access_code` shows `5555`.
 3. Run **Guest WiFi - new booking password**. `input_text.guest_wifi_password` should change to something like `SaguaroSiesta5555`, and your phone should need the new password to join The Cactus Cove network.
 4. Run **Guest WiFi - checkout lockout** and check that a phone on the guest WiFi gets kicked off.
 
